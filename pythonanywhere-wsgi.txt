@@ -1,0 +1,13 @@
+import os
+import sys
+
+project_home = "/home/YOUR_USERNAME/tadbirga-kirish"
+if project_home not in sys.path:
+    sys.path.insert(0, project_home)
+
+os.environ["SECRET_KEY"] = "REPLACE_WITH_A_LONG_RANDOM_SECRET"
+os.environ["SESSION_COOKIE_SECURE"] = "true"
+os.environ["ORGANIZER_STUDENT_ID"] = "REPLACE_WITH_ORGANIZER_STUDENT_ID"
+os.environ["DATABASE_PATH"] = os.path.join(project_home, "tickets.db")
+
+from app import app as application

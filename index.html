@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#201b65" />
+    <title>Tadbirga kirish</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Bosh sahifa">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M7 3v18M17 3v18M3 7h18M3 17h18" /></svg>
+        </span>
+        <span>Tadbirga kirish</span>
+      </a>
+      <nav class="nav-actions" aria-label="Asosiy navigatsiya">
+        <button class="nav-button active" id="eventsTab">Tadbirlar</button>
+        <button class="nav-button" id="myTicketsTab">Chiptalarim</button>
+        <button class="nav-button" id="accountButton">Kirish</button>
+        <button class="avatar-button" id="adminTab" aria-label="Tashkilotchi paneli">A</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero" id="heroSection">
+        <div class="hero-content">
+          <span class="eyebrow">Talabalar hayoti</span>
+          <h1>O‘z sog‘lom<br />hayotini yarat</h1>
+          <p>Universitetdagi eng qiziqarli tadbirlarda ishtirok eting, yangi odamlar bilan tanishing va unutilmas lahzalarni birga yaratamiz.</p>
+          <button class="primary-button" id="exploreButton">
+            Tadbirlarni ko'rish
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="orb orb-one"></div>
+          <div class="orb orb-two"></div>
+          <div class="ticket-card ticket-back">
+            <span>QR</span>
+            <div class="fake-qr"></div>
+          </div>
+          <div class="ticket-card ticket-front">
+            <div class="ticket-top">
+              <span class="mini-logo">TK</span>
+              <span>11-dekabr • 18:00</span>
+            </div>
+            <strong>STARTUP<br />WEEKEND</strong>
+            <div class="fake-qr large"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="events-section" id="eventsSection">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Eng yaqinlar</span>
+            <h2>Tadbirlar</h2>
+          </div>
+          <div class="filters" id="categoryFilters" aria-label="Tadbir kategoriyasi">
+            <button class="filter active" data-category="Barchasi">Barchasi</button>
+            <button class="filter" data-category="Texnologiya">Texnologiya</button>
+            <button class="filter" data-category="Sport">Sport</button>
+            <button class="filter" data-category="Madaniyat">Madaniyat</button>
+          </div>
+        </div>
+        <div class="event-grid" id="eventGrid"></div>
+      </section>
+
+      <section class="tickets-section hidden" id="ticketsSection">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Sizning</span>
+            <h2>Chiptalarim</h2>
+          </div>
+        </div>
+        <div class="ticket-list" id="ticketList"></div>
+      </section>
+
+      <section class="admin-section hidden" id="adminSection">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Tashkilotchi</span>
+            <h2>Tadbirlar boshqaruvi</h2>
+          </div>
+        </div>
+        <div class="admin-grid">
+          <div class="stats-card">
+            <h3>Yangi tadbir yaratish</h3>
+            <form id="createEventForm" class="manual-check" style="grid-template-columns:1fr">
+              <input id="eventTitle" required placeholder="Tadbir nomi" />
+              <input id="eventDate" required placeholder="Sana va vaqt" />
+              <input id="eventLocation" required placeholder="Joy" />
+              <input id="eventCategory" placeholder="Kategoriya" />
+              <input id="eventCapacity" required type="number" min="1" placeholder="Joylar soni" />
+              <button type="submit" class="primary-button">Tadbir yaratish</button>
+            </form>
+            <h3 style="margin-top:20px">Tadbir hisoboti</h3>
+            <select id="reportEvent" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px"></select>
+            <div class="stats" id="eventReport" style="margin-top:12px"></div>
+          </div>
+          <div class="scanner-card">
+            <h3>QR-chipta skaneri</h3>
+            <video id="scannerVideo" playsinline muted></video>
+            <div class="scan-placeholder" id="scanPlaceholder">
+              <span class="scan-icon">▣</span>
+              Kamerani yoqing yoki chipta kodini kiriting
+            </div>
+            <button class="secondary-button" id="cameraButton">Kamerani yoqish</button>
+            <div class="manual-check">
+              <input id="manualCode" type="text" placeholder="Chipta kodi: TK-..." />
+              <button class="primary-button compact" id="manualCheckButton">Tekshirish</button>
+            </div>
+            <div class="scan-result" id="scanResult"></div>
+          </div>
+          <div class="stats-card">
+            <h3>Umumiy statistika</h3>
+            <div class="stats" id="stats"></div>
+            <div class="attendance" id="attendanceList"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="registrationDialog">
+      <form method="dialog" id="registrationForm">
+        <button class="dialog-close" value="cancel" aria-label="Yopish">×</button>
+        <span class="eyebrow">Ro'yxatdan o'tish</span>
+        <h2 id="dialogEventName">Tadbir</h2>
+        <input type="hidden" id="eventId" />
+        <label>
+          Ism va familiya
+          <input type="text" id="fullName" required placeholder="Masalan: Aziz Aliyev" />
+        </label>
+        <label>
+          Talaba ID raqami
+          <input type="text" id="studentId" required placeholder="Masalan: 1234567" />
+        </label>
+        <label>
+          Elektron pochta
+          <input type="email" id="email" required placeholder="student@universitet.uz" />
+        </label>
+        <button type="submit" class="primary-button full">Bepul ro'yxatdan o'tish</button>
+      </form>
+    </dialog>
+
+    <dialog id="ticketDialog">
+      <div class="ticket-dialog-content">
+        <button class="dialog-close" id="closeTicketDialog" aria-label="Yopish">×</button>
+        <span class="success-mark">✓</span>
+        <h2>Ro'yxatdan o'tdingiz!</h2>
+        <p>QR-chiptangiz tayyor. Tadbirga kirishda ko'rsating.</p>
+        <div class="qr-wrap" id="qrCode"></div>
+        <strong id="ticketCode"></strong>
+      </div>
+    </dialog>
+
+    <dialog id="accountDialog">
+      <div class="ticket-dialog-content">
+        <button class="dialog-close" id="closeAccountDialog" aria-label="Yopish">×</button>
+        <span class="eyebrow" id="accountEyebrow">Tizimga kirish</span>
+        <h2 id="accountTitle">Xush kelibsiz</h2>
+        <form id="loginForm">
+          <label>
+            Talaba ID yoki email
+            <input type="text" id="loginIdentifier" required />
+          </label>
+          <label>
+            Parol
+            <input type="password" id="loginPassword" required minlength="6" />
+          </label>
+          <button type="submit" class="primary-button full">Kirish</button>
+        </form>
+        <form id="registerForm" class="hidden">
+          <label>
+            Ism va familiya
+            <input type="text" id="registerFullName" required />
+          </label>
+          <label>
+            Talaba ID
+            <input type="text" id="registerStudentId" required />
+          </label>
+          <label>
+            Email
+            <input type="email" id="registerEmail" required />
+          </label>
+          <label>
+            Parol
+            <input type="password" id="registerPassword" required minlength="6" />
+          </label>
+          <button type="submit" class="primary-button full">Ro'yxatdan o'tish</button>
+        </form>
+        <button class="secondary-button" id="switchAccountMode" style="margin-top:12px">Akkaunt yaratish</button>
+      </div>
+    </dialog>
+
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
