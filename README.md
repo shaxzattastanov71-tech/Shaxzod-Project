@@ -5,7 +5,7 @@ Talabalar tadbirlariga ro‘yxatdan o‘tish, shaxsiy QR-chipta olish va tadbirg
 ## PythonAnywhere’da internetga joylash
 
 1. PythonAnywhere hisobingizga kiring va **Web → Add a new web app** ni tanlang.
-2. **Manual configuration** ni tanlab, Python 3.12 yoki undan yangisini tanlang.
+2. **Manual configuration** ni tanlab, Python 3.13 ni tanlang.
 3. **Files** bo‘limida ZIP faylini `/home/USERNAME/tadbirga-kirish.zip` manziliga yuklang. Keyin Bash konsolida loyiha papkasini yaratib arxivni oching:
 
    ```bash
