@@ -113,6 +113,13 @@ test('requires a valid login before creating an event', async () => {
   assert.match((await response.json()).error, /войдите/i);
 });
 
+test('serves the latest client script without a stale browser cache', async () => {
+  const response = await request('/app.js');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.match(await response.text(), /async function deleteEvent/);
+});
+
 test('creates and reads an event, returns 404 for missing routes, preserves hostile text', async () => {
   await createAccount('reader@example.test');
   const token = await login('reader@example.test');

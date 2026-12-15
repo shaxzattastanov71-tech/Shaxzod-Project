@@ -281,7 +281,14 @@ app.delete('/api/events/:id', authenticate, (request, response, next) => {
 });
 
 app.use('/api', (request, response) => sendError(response, 404, 'API-маршрут не найден.'));
-app.use(express.static(siteDirectory, { index: 'index.html', fallthrough: true, maxAge: '1h' }));
+app.use(express.static(siteDirectory, {
+  index: 'index.html',
+  fallthrough: true,
+  maxAge: 0,
+  setHeaders(response) {
+    response.setHeader('Cache-Control', 'no-store');
+  }
+}));
 app.use((request, response) => {
   if (request.accepts('html')) return response.status(404).sendFile(path.join(siteDirectory, '404.html'));
   return response.status(404).json({ error: 'Страница не найдена.' });
