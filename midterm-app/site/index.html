@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#102542" />
+    <meta name="description" content="Доска университетских событий: делитесь мероприятиями, находите интересные встречи и сохраняйте их в одном месте." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="События рядом — университетская афиша" />
+    <meta property="og:description" content="Публикуйте университетские мероприятия и находите новые события." />
+    <meta property="og:image" content="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&amp;fit=crop&amp;w=1200&amp;h=630&amp;q=80" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    <title>События рядом — университетская афиша</title>
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#home" aria-label="События рядом — на главную">
+        <span class="brand-icon" aria-hidden="true">СР</span>
+        <span>События рядом</span>
+      </a>
+      <nav class="nav-actions" aria-label="Главная навигация">
+        <a class="nav-link" href="#events">Афиша</a>
+        <button class="button button-quiet" id="accountButton" type="button">Войти</button>
+      </nav>
+    </header>
+
+    <main id="home">
+      <section class="hero" aria-labelledby="pageTitle">
+        <div class="hero-copy">
+          <p class="eyebrow">УНИВЕРСИТЕТСКАЯ АФИША</p>
+          <h1 id="pageTitle">У хороших идей<br />есть своё место.</h1>
+          <p class="hero-description">Находите встречи, лекции и события рядом. Или создайте своё — пусть о нём узнают.</p>
+          <a class="button button-primary" href="#events">Смотреть события <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="art-sun"></div>
+          <div class="art-card art-card-back"><span>НОВАЯ ИДЕЯ</span><strong>Увидимся<br />там!</strong><i>✳</i></div>
+          <div class="art-card art-card-front"><span class="art-date">ЭТОЙ НЕДЕЛЕ</span><strong>Планы<br />начинаются<br />здесь.</strong><span class="art-line"></span><span class="art-small">ОТКРЫТАЯ АФИША · 2026</span></div>
+          <span class="art-sparkle sparkle-one">✳</span><span class="art-sparkle sparkle-two">✦</span>
+        </div>
+      </section>
+
+      <section class="content-section" id="events" aria-labelledby="eventsTitle">
+        <div class="section-heading">
+          <div><p class="eyebrow">ВСТРЕЧАЙТЕСЬ, УЧАСТВУЙТЕ</p><h2 id="eventsTitle">Ближайшие события</h2></div>
+          <span class="section-note" id="eventCount">Загружаем афишу…</span>
+        </div>
+        <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+        <div class="event-grid" id="eventGrid" aria-live="polite" aria-busy="true"></div>
+      </section>
+
+      <section class="create-section" aria-labelledby="createTitle">
+        <div class="create-intro"><p class="eyebrow">ТВОЯ ОЧЕРЕДЬ</p><h2 id="createTitle">Добавь событие</h2><p>Организуешь что-то интересное? Расскажи, где и когда встречаемся.</p><p class="signed-in hidden" id="signedInLabel"></p></div>
+        <form id="eventForm" class="event-form">
+          <label for="title">Название события <span aria-hidden="true">*</span></label>
+          <input id="title" name="title" type="text" maxlength="100" required autocomplete="off" placeholder="Например, киновечер во дворе" />
+          <div class="form-row">
+            <div><label for="date">Дата и время <span aria-hidden="true">*</span></label><input id="date" name="date" type="text" maxlength="30" required placeholder="Например, 24 мая, 18:30" /></div>
+            <div><label for="place">Место <span aria-hidden="true">*</span></label><input id="place" name="place" type="text" maxlength="100" required placeholder="Корпус, аудитория или адрес" /></div>
+          </div>
+          <label for="description">Описание <span aria-hidden="true">*</span></label>
+          <textarea id="description" name="description" rows="4" maxlength="1000" required placeholder="Что будет происходить? Для кого это событие?"></textarea>
+          <div class="form-footer"><p>Чтобы опубликовать событие, войди или создай аккаунт.</p><button class="button button-primary" id="submitEvent" type="submit">Опубликовать</button></div>
+        </form>
+      </section>
+    </main>
+
+    <footer class="footer"><a class="brand footer-brand" href="#home"><span class="brand-icon" aria-hidden="true">СР</span><span>События рядом</span></a><p>Хорошие встречи начинаются с приглашения.</p><span>WEB MASTERING · TRM-01-24</span></footer>
+
+    <dialog id="accountDialog" class="account-dialog" aria-labelledby="accountTitle">
+      <div class="dialog-inner"><button class="dialog-close" id="closeDialog" type="button" aria-label="Закрыть окно">×</button>
+        <p class="eyebrow">СОХРАНИ СВОЁ МЕСТО</p><h2 id="accountTitle">С возвращением</h2><p class="dialog-copy" id="accountDescription">Войди, чтобы публиковать события от своего имени.</p>
+        <p class="account-message" id="accountMessage" role="alert" aria-live="assertive" hidden></p>
+        <div class="account-tabs" role="group" aria-label="Действие с аккаунтом"><button class="tab-button active" id="loginTab" type="button">Войти</button><button class="tab-button" id="registerTab" type="button">Создать аккаунт</button></div>
+        <form id="accountForm"><label for="accountName" id="nameLabel" class="hidden">Твоё имя</label><input id="accountName" name="name" type="text" maxlength="60" autocomplete="name" placeholder="Имя" class="hidden" />
+          <label for="accountEmail">Email</label><input id="accountEmail" name="email" type="email" maxlength="254" required autocomplete="email" placeholder="you@example.com" />
+          <label for="accountPassword">Пароль</label><input id="accountPassword" name="password" type="password" maxlength="128" minlength="8" required autocomplete="current-password" placeholder="Не менее 8 символов" />
+          <button class="button button-primary dialog-submit" id="accountSubmit" type="submit">Войти</button>
+        </form>
+        <button class="button button-quiet logout-button hidden" id="logoutButton" type="button">Выйти из аккаунта</button>
+      </div>
+    </dialog>
+
+    <template id="emptyTemplate"><div class="empty-state"><span aria-hidden="true">✳</span><h3>Пока тихо</h3><p>Афиша ждёт первого события. Добавь своё — и начнём!</p></div></template>
+  </body>
+</html>

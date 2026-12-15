@@ -1,0 +1,23 @@
+[Unit]
+Description=Event Board Express application
+After=network.target
+
+[Service]
+Type=simple
+User=eventboard
+Group=eventboard
+WorkingDirectory=/opt/event-board/midterm-app
+Environment=NODE_ENV=production
+EnvironmentFile=/opt/event-board/midterm-app/.env
+ExecStart=/usr/bin/node api/server.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/event-board/midterm-app/api
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

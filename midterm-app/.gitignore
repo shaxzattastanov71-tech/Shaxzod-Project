@@ -1,0 +1,5 @@
+.env
+api/.env
+api/*.db
+api/*.db-*
+api/node_modules/
