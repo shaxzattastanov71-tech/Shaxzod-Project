@@ -3,8 +3,13 @@ import sqlite3
 import os
 from functools import wraps
 from pathlib import Path
+import re
+import csv
+from io import BytesIO, StringIO
+import time
+from urllib.parse import urlsplit
 
-from flask import Flask, abort, jsonify, request, send_from_directory, Response, session
+from flask import Flask, abort, jsonify, request, send_from_directory, Response, session, g, has_app_context
 from werkzeug.security import generate_password_hash, check_password_hash
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
@@ -19,7 +24,24 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "false").lower() == "true",
+    MAX_CONTENT_LENGTH=1024 * 1024,
 )
+
+
+EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+LOGIN_ATTEMPTS = {}
+LOGIN_LIMIT = 5
+LOGIN_WINDOW_SECONDS = 300
+
+
+def validate_account_text(value, field_name, max_length):
+    text = str(value or "").strip()
+    if not text:
+        return None, f"{field_name}ni kiriting"
+    if len(text) > max_length:
+        return None, f"{field_name} juda uzun"
+    return text, None
 
 
 def login_required(view):
@@ -53,9 +75,21 @@ def organizer_required(view):
 
 
 def get_db():
+    if has_app_context():
+        if "database" not in g:
+            g.database = sqlite3.connect(DATABASE)
+            g.database.row_factory = sqlite3.Row
+        return g.database
     connection = sqlite3.connect(DATABASE)
     connection.row_factory = sqlite3.Row
     return connection
+
+
+@app.teardown_appcontext
+def close_db(exception=None):
+    connection = g.pop("database", None)
+    if connection is not None:
+        connection.close()
 
 
 def init_db():
@@ -170,7 +204,7 @@ def download_project():
 
 @app.route("/<path:filename>")
 def static_files(filename):
-    if filename not in {"styles.css", "app.js"}:
+    if filename not in {"styles.css", "app.js", "favicon.svg"}:
         abort(404)
     return send_from_directory(BASE_DIR, filename)
 
@@ -185,22 +219,37 @@ def register_account():
     if len(password) < 6:
         return jsonify({"error": "Parol kamida 6 belgidan iborat bo'lishi kerak"}), 400
 
+    student_id, error = validate_account_text(data.get("studentId"), "Talaba ID", 20)
+    if error:
+        return jsonify({"error": error}), 400
+    email, error = validate_account_text(data.get("email"), "Email", 100)
+    if error:
+        return jsonify({"error": error}), 400
+    full_name, error = validate_account_text(data.get("fullName"), "Ism va familiya", 100)
+    if error:
+        return jsonify({"error": error}), 400
+    assert student_id is not None
+    assert email is not None
+    assert full_name is not None
+    if not EMAIL_PATTERN.match(email):
+        return jsonify({"error": "Noto'g'ri email formati"}), 400
+
     with get_db() as connection:
         existing = connection.execute(
             "SELECT id FROM users WHERE student_id = ? OR email = ?",
-            (data["studentId"].strip(), data["email"].strip().lower()),
+            (student_id.strip(), email.strip().lower()),
         ).fetchone()
         if existing:
-            return jsonify({"error": "Bu talaba ID yoki email allaqachon ro'yxatdan o'tgan"}), 409
+            return jsonify({"error": "Bu talaba ID yoki email allaqon ro'yxatdan o'tgan"}), 409
         cursor = connection.execute(
             """
             INSERT INTO users (full_name, student_id, email, password_hash)
             VALUES (?, ?, ?, ?)
             """,
             (
-                data["fullName"].strip(),
-                data["studentId"].strip(),
-                data["email"].strip().lower(),
+                full_name,
+                student_id.strip(),
+                email.strip().lower(),
                 generate_password_hash(password),
             ),
         )
@@ -209,8 +258,8 @@ def register_account():
     session["user_id"] = user_id
     return jsonify({
         "ok": True,
-        "fullName": data["fullName"].strip(),
-        "studentId": data["studentId"].strip(),
+        "fullName": full_name,
+        "studentId": student_id,
     }), 201
 
 
@@ -229,6 +278,23 @@ def login_account():
             (identifier, identifier.lower()),
         ).fetchone()
     if not user or not check_password_hash(user["password_hash"], password):
+        ip_address = request.remote_addr
+        current_time = time.time()
+        window_start = current_time - LOGIN_WINDOW_SECONDS
+
+        # Remove old attempts
+        LOGIN_ATTEMPTS[ip_address] = [
+            attempt for attempt in LOGIN_ATTEMPTS.get(ip_address, [])
+            if attempt > window_start
+        ]
+
+        # Check if the user has exceeded the login limit
+        if len(LOGIN_ATTEMPTS.get(ip_address, [])) >= LOGIN_LIMIT:
+            return jsonify({"error": "Ko'p marta urinish. Iltimos, bir necha daqiqa kuting."}), 429
+
+        # Log the failed attempt
+        LOGIN_ATTEMPTS.setdefault(ip_address, []).append(current_time)
+
         return jsonify({"error": "Login yoki parol noto'g'ri"}), 401
 
     session["user_id"] = user["id"]
@@ -479,6 +545,49 @@ def create_event():
     return jsonify({"id": event_id, "title": data["title"].strip()}), 201
 
 
+@app.route("/api/events/<event_id>", methods=["PUT"])
+@organizer_required
+def update_event(event_id):
+    data = request.get_json(silent=True) or {}
+    try:
+        capacity = int(data["capacity"])
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"error": "Joylar soni noto'g'ri"}), 400
+    if capacity < 1:
+        return jsonify({"error": "Joylar soni kamida 1 bo'lishi kerak"}), 400
+
+    title = str(data.get("title", "")).strip()
+    date = str(data.get("date", "")).strip()
+    location = str(data.get("location", "")).strip()
+    category = str(data.get("category", "Boshqa")).strip() or "Boshqa"
+    if not title or not date or not location:
+        return jsonify({"error": "Tadbir ma'lumotlarini to'liq kiriting"}), 400
+
+    with get_db() as connection:
+        event = connection.execute("SELECT id FROM events WHERE id = ?", (event_id,)).fetchone()
+        if not event:
+            return jsonify({"error": "Tadbir topilmadi"}), 404
+        connection.execute(
+            "UPDATE events SET title=?, date=?, location=?, category=?, capacity=? WHERE id=?",
+            (title, date, location, category, capacity, event_id),
+        )
+    return jsonify({"ok": True, "id": event_id})
+
+
+@app.route("/api/events/<event_id>", methods=["DELETE"])
+@organizer_required
+def delete_event(event_id):
+    with get_db() as connection:
+        event = connection.execute("SELECT id FROM events WHERE id = ?", (event_id,)).fetchone()
+        if not event:
+            return jsonify({"error": "Tadbir topilmadi"}), 404
+        connection.execute("DELETE FROM tickets WHERE event_id = ?", (event_id,))
+        connection.execute("DELETE FROM waiting_list WHERE event_id = ?", (event_id,))
+        connection.execute("DELETE FROM registration WHERE event_id = ?", (event_id,))
+        connection.execute("DELETE FROM events WHERE id = ?", (event_id,))
+    return jsonify({"ok": True})
+
+
 @app.route("/api/event-report/<event_id>")
 @organizer_required
 def event_report(event_id):
@@ -547,6 +656,33 @@ def cancel_ticket(code):
     return jsonify({"ok": True})
 
 
+@app.route("/api/participants/<code>", methods=["DELETE"])
+@organizer_required
+def delete_participant(code):
+    with get_db() as connection:
+        ticket = connection.execute(
+            "SELECT id, event_id, waitlisted, checked_in FROM tickets WHERE code = ?",
+            (code,),
+        ).fetchone()
+        if not ticket:
+            return jsonify({"error": "Ariza topilmadi"}), 404
+
+        connection.execute("DELETE FROM tickets WHERE id = ?", (ticket["id"],))
+        if not ticket["waitlisted"] and not ticket["checked_in"]:
+            next_ticket = connection.execute(
+                "SELECT id FROM tickets WHERE event_id = ? AND waitlisted = 1 "
+                "ORDER BY id ASC LIMIT 1",
+                (ticket["event_id"],),
+            ).fetchone()
+            if next_ticket:
+                connection.execute(
+                    "UPDATE tickets SET waitlisted = 0 WHERE id = ?",
+                    (next_ticket["id"],),
+                )
+
+    return "", 204
+
+
 @app.route("/api/certificate/<code>")
 def certificate(code):
     with get_db() as connection:
@@ -585,6 +721,177 @@ def certificate(code):
         mimetype="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{code}-sertifikat.pdf"'},
     )
+
+
+@app.route("/api/participants")
+@organizer_required
+def participants():
+    event_id = str(request.args.get("eventId", "")).strip()
+    query = str(request.args.get("q", "")).strip().lower()
+    status = str(request.args.get("status", "all")).strip().lower()
+
+    clauses = []
+    params = []
+    if event_id:
+        clauses.append("t.event_id = ?")
+        params.append(event_id)
+    if query:
+        clauses.append("(lower(t.full_name) LIKE ? OR lower(t.student_id) LIKE ? OR lower(t.email) LIKE ? OR lower(t.code) LIKE ?)")
+        search = f"%{query}%"
+        params.extend([search, search, search, search])
+    if status == "checked-in":
+        clauses.append("t.checked_in = 1")
+    elif status == "waiting":
+        clauses.append("t.waitlisted = 1")
+    elif status == "active":
+        clauses.append("t.waitlisted = 0 AND t.checked_in = 0")
+
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    with get_db() as connection:
+        rows = connection.execute(
+            f"""
+            SELECT t.code, t.event_id, t.full_name, t.student_id, t.email,
+                   t.checked_in, t.waitlisted, t.created_at,
+                   e.title AS event_title
+            FROM tickets t
+            LEFT JOIN events e ON e.id = t.event_id
+            {where}
+            ORDER BY t.id DESC
+            """,
+            params,
+        ).fetchall()
+
+    return jsonify([
+        {
+            "code": row["code"],
+            "eventId": row["event_id"],
+            "eventTitle": row["event_title"] or "Tadbir",
+            "fullName": row["full_name"],
+            "studentId": row["student_id"],
+            "email": row["email"],
+            "checkedIn": bool(row["checked_in"]),
+            "waitlisted": bool(row["waitlisted"]),
+            "createdAt": row["created_at"],
+        }
+        for row in rows
+    ])
+
+
+@app.route("/api/participants/export")
+@organizer_required
+def export_participants():
+    event_id = str(request.args.get("eventId", "")).strip()
+    query = str(request.args.get("q", "")).strip().lower()
+
+    clauses = []
+    params = []
+    if event_id:
+        clauses.append("t.event_id = ?")
+        params.append(event_id)
+    if query:
+        clauses.append("(lower(t.full_name) LIKE ? OR lower(t.student_id) LIKE ? OR lower(t.email) LIKE ? OR lower(t.code) LIKE ?)")
+        search = f"%{query}%"
+        params.extend([search, search, search, search])
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+
+    with get_db() as connection:
+        rows = connection.execute(
+            f"""
+            SELECT t.code, t.full_name, t.student_id, t.email, t.checked_in,
+                   t.waitlisted, t.created_at, e.title AS event_title
+            FROM tickets t
+            LEFT JOIN events e ON e.id = t.event_id
+            {where}
+            ORDER BY t.id DESC
+            """,
+            params,
+        ).fetchall()
+
+    output = StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Chipta kodi", "F.I.O", "Talaba ID", "Email", "Tadbir", "Holat", "Ro'yxatdan o'tgan vaqti"])
+    for row in rows:
+        status = "Kutish ro'yxati" if row["waitlisted"] else ("Kirdi" if row["checked_in"] else "Faol")
+        writer.writerow([row["code"], row["full_name"], row["student_id"], row["email"], row["event_title"] or "Tadbir", status, row["created_at"]])
+
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=ishtirokchilar.csv"},
+    )
+
+
+@app.route("/api/health")
+def health():
+    return jsonify({"ok": True, "service": "Tadbirga kirish"})
+
+
+@app.route("/favicon.ico")
+def favicon():
+    return "", 204
+
+
+@app.route("/api/password", methods=["PUT"])
+@login_required
+def change_password():
+    data = request.get_json(silent=True) or {}
+    current_password = str(data.get("currentPassword", ""))
+    new_password = str(data.get("newPassword", ""))
+    if len(new_password) < 6:
+        return jsonify({"error": "Yangi parol kamida 6 belgidan iborat bo'lishi kerak"}), 400
+
+    with get_db() as connection:
+        user = connection.execute(
+            "SELECT password_hash FROM users WHERE id = ?",
+            (session["user_id"],),
+        ).fetchone()
+        if not user or not check_password_hash(user["password_hash"], current_password):
+            return jsonify({"error": "Joriy parol noto'g'ri"}), 401
+        connection.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (generate_password_hash(new_password), session["user_id"]),
+        )
+    return jsonify({"ok": True})
+
+
+@app.route("/api/account", methods=["DELETE"])
+@login_required
+def delete_account():
+    user_id = session["user_id"]
+    with get_db() as connection:
+        user = connection.execute(
+            "SELECT student_id FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+        if not user:
+            session.clear()
+            return jsonify({"error": "Hisob topilmadi"}), 404
+        connection.execute("DELETE FROM tickets WHERE student_id = ?", (user["student_id"],))
+        connection.execute("DELETE FROM waiting_list WHERE user_id = ?", (user_id,))
+        connection.execute("DELETE FROM registration WHERE user_id = ?", (user_id,))
+        connection.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.before_request
+def protect_cross_origin_requests():
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        origin = request.headers.get("Origin")
+        if origin:
+            origin_host = urlsplit(origin).netloc.lower()
+            host = (request.host or "").lower()
+            if origin_host and origin_host != host:
+                return jsonify({"error": "Noto'g'ri Origin"}), 403
+
+
+@app.after_request
+def add_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(self), geolocation=(), microphone=()")
+    return response
 
 
 init_db()

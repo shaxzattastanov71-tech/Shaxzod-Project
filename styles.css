@@ -258,6 +258,8 @@ button { cursor: pointer; }
 .attendance-row { grid-template-columns: 1fr auto; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 10px 4px; }
 .attendance-row strong { font-size: 13px; }
 .attendance-row span { color: var(--muted); font-size: 12px; }
+.remove-participant { border: 1px solid #b83f58; border-radius: 8px; padding: 7px 11px; background: white; color: #8d263e; font-weight: 800; }
+.remove-participant:hover { background: #fff0f2; }
 
 dialog {
   border: 0;
@@ -277,6 +279,33 @@ label input { display: block; margin-top: 7px; }
 .ticket-dialog-content p { color: var(--muted); }
 .qr-wrap { display: grid; place-items: center; margin: 18px 0 12px; }
 .qr-wrap img, .qr-wrap canvas { width: 180px !important; height: 180px !important; }
+
+.toast-container {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100;
+  display: grid;
+  gap: 10px;
+  width: min(360px, calc(100vw - 32px));
+}
+
+.toast {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--navy);
+  color: white;
+  box-shadow: 0 12px 35px rgba(23,20,79,.22);
+  animation: toast-in .18s ease-out;
+}
+
+.toast.error { background: #b83f58; }
+.toast.success { background: #187b5a; }
+
+@keyframes toast-in {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
 
 @media (max-width: 900px) {
   .hero { grid-template-columns: 58% 42%; }

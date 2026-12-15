@@ -4,6 +4,9 @@ const eventGrid = document.getElementById("eventGrid");
 const ticketList = document.getElementById("ticketList");
 const registrationDialog = document.getElementById("registrationDialog");
 const ticketDialog = document.getElementById("ticketDialog");
+const passwordForm = document.getElementById("passwordForm");
+const deleteAccountButton = document.getElementById("deleteAccountButton");
+const logoutAccountButton = document.getElementById("logoutAccountButton");
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -46,7 +49,7 @@ async function showView(view) {
   if (view === "tickets") {
     const account = await api("/api/me");
     if (!account.authenticated) {
-      alert("Chiptalaringizni ko'rish uchun avval tizimga kiring.");
+      showToast("Chiptalaringizni ko'rish uchun avval tizimga kiring.", "error");
       accountDialog.showModal();
       return;
     }
@@ -55,7 +58,7 @@ async function showView(view) {
     try {
       await api("/api/stats");
     } catch (error) {
-      alert(error.message);
+      showToast(error.message, "error");
       if (error.message.includes("Tashkilotchi akkauntiga")) accountDialog.showModal();
       return;
     }
@@ -148,12 +151,13 @@ async function loadEventReport(eventId) {
     <div class="stat"><strong>${report.waitlisted}</strong><span>Kutilish ro'yxati</span></div>
     <div class="stat"><strong>${report.arrived}</strong><span>Kirgani</span></div>
   `;
+  await loadParticipants();
 }
 
 async function openRegistration(eventId) {
   const account = await api("/api/me");
   if (!account.authenticated) {
-    alert("Tadbirga yozilish uchun avval akkaunt yarating yoki tizimga kiring.");
+    showToast("Tadbirga yozilish uchun avval akkaunt yarating yoki tizimga kiring.", "error");
     accountDialog.showModal();
     return;
   }
@@ -178,8 +182,9 @@ document.getElementById("registrationForm").addEventListener("submit", async (ev
     registrationDialog.close();
     event.target.reset();
     showTicket(ticket);
+    showToast("Siz muvaffaqiyatli ro'yxatdan o'tdingiz!", "success");
   } catch (error) {
-    alert(error.message);
+    showToast(error.message, "error");
   }
 });
 
@@ -223,61 +228,53 @@ async function refreshAccount() {
 
 document.getElementById("accountButton").addEventListener("click", async () => {
   if (document.getElementById("accountButton").dataset.loggedIn === "true") {
-    if (confirm("Hisobdan chiqasizmi?")) {
-      await api("/api/logout", { method: "POST" });
-      await refreshAccount();
-    }
+    loginForm.classList.add("hidden");
+    registerForm.classList.add("hidden");
+    passwordForm.classList.remove("hidden");
+    deleteAccountButton.classList.remove("hidden");
+    logoutAccountButton.classList.remove("hidden");
+    document.getElementById("accountEyebrow").textContent = "Hisob sozlamalari";
+    document.getElementById("accountTitle").textContent = "Akkauntni boshqarish";
+    document.getElementById("switchAccountMode").classList.add("hidden");
+    accountDialog.showModal();
     return;
   }
   accountDialog.showModal();
 });
 
-document.getElementById("closeAccountDialog").addEventListener("click", () => accountDialog.close());
-
-document.getElementById("switchAccountMode").addEventListener("click", () => {
-  accountMode = accountMode === "login" ? "register" : "login";
-  loginForm.classList.toggle("hidden", accountMode !== "login");
-  registerForm.classList.toggle("hidden", accountMode !== "register");
-  document.getElementById("accountEyebrow").textContent = accountMode === "login" ? "Tizimga kirish" : "Yangi akkaunt";
-  document.getElementById("accountTitle").textContent = accountMode === "login" ? "Xush kelibsiz" : "Ro'yxatdan o'ting";
-  document.getElementById("switchAccountMode").textContent = accountMode === "login" ? "Akkaunt yaratish" : "Akkaunt bor";
+logoutAccountButton.addEventListener("click", async () => {
+  await api("/api/logout", { method: "POST" });
+  accountDialog.close();
+  await refreshAccount();
+  showToast("Hisobdan chiqdingiz");
 });
 
-loginForm.addEventListener("submit", async (event) => {
+passwordForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   try {
-    await api("/api/login", {
-      method: "POST",
+    await api("/api/password", {
+      method: "PUT",
       body: JSON.stringify({
-        identifier: document.getElementById("loginIdentifier").value,
-        password: document.getElementById("loginPassword").value
+        currentPassword: document.getElementById("currentPassword").value,
+        newPassword: document.getElementById("newPassword").value
       })
     });
-    accountDialog.close();
-    loginForm.reset();
-    await refreshAccount();
+    passwordForm.reset();
+    showToast("Parol muvaffaqiyatli almashtirildi");
   } catch (error) {
-    alert(`${error.message}. Akkauntingiz hali yo'q bo'lsa, "Akkaunt yaratish" tugmasini bosing.`);
+    showToast(error.message, "error");
   }
 });
 
-registerForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
+deleteAccountButton.addEventListener("click", async () => {
+  if (!confirm("Akkaunt va barcha chiptalar o'chiriladi. Davom ettirasizmi?")) return;
   try {
-    await api("/api/register", {
-      method: "POST",
-      body: JSON.stringify({
-        fullName: document.getElementById("registerFullName").value,
-        studentId: document.getElementById("registerStudentId").value,
-        email: document.getElementById("registerEmail").value,
-        password: document.getElementById("registerPassword").value
-      })
-    });
+    await api("/api/account", { method: "DELETE" });
     accountDialog.close();
-    registerForm.reset();
     await refreshAccount();
+    showToast("Akkaunt o'chirildi");
   } catch (error) {
-    alert(error.message);
+    showToast(error.message, "error");
   }
 });
 
@@ -310,12 +307,13 @@ document.getElementById("createEventForm").addEventListener("submit", async (eve
     await loadEvents();
     renderStats();
   } catch (error) {
-    alert(error.message);
+    showToast(error.message, "error");
   }
 });
 
-document.getElementById("reportEvent").addEventListener("change", (event) => {
-  loadEventReport(event.target.value);
+document.getElementById("reportEvent").addEventListener("change", async (event) => {
+  await loadEventReport(event.target.value);
+  await loadParticipants();
 });
 
 ticketList.addEventListener("click", async (event) => {
@@ -328,7 +326,7 @@ ticketList.addEventListener("click", async (event) => {
     });
     await renderTickets();
   } catch (error) {
-    alert(error.message);
+    showToast(error.message, "error");
   }
 });
 
@@ -409,6 +407,96 @@ document.getElementById("cameraButton").addEventListener("click", async () => {
   } catch (error) {
     document.getElementById("scanResult").textContent = "Kamera ruxsati berilmadi yoki mavjud emas.";
     document.getElementById("scanResult").style.color = "#c84b65";
+  }
+});
+
+function showToast(message, type = "success") {
+  const container = document.getElementById("toastContainer");
+  if (!container) return;
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+  toast.textContent = message;
+  container.appendChild(toast);
+  window.setTimeout(() => toast.remove(), 4000);
+}
+
+async function loadParticipants() {
+  const eventId = document.getElementById("reportEvent")?.value || "";
+  const query = document.getElementById("participantSearch")?.value || "";
+  const status = document.getElementById("participantStatus")?.value || "all";
+  const params = new URLSearchParams({ eventId, q: query, status });
+  const participants = await api(`/api/participants?${params}`);
+  const list = document.getElementById("participantsList");
+  if (!list) return;
+  list.innerHTML = participants.length
+    ? participants.map((person) => {
+        const state = person.waitlisted ? "Kutish ro'yxati" : person.checkedIn ? "Kirdi" : "Faol";
+        return `<div class="attendance-row"><strong>${person.fullName}</strong><span>${person.studentId} • ${person.email} • ${state}</span><button type="button" class="remove-participant" data-code="${person.code}" aria-label="Arizani o'chirish: ${person.fullName}">O'chirish</button></div>`;
+      }).join("")
+    : `<div class="empty-state">Ishtrirokchi topilmadi</div>`;
+}
+
+document.getElementById("participantSearch")?.addEventListener("input", () => loadParticipants());
+document.getElementById("participantStatus")?.addEventListener("change", () => loadParticipants());
+document.getElementById("participantsList")?.addEventListener("click", async (event) => {
+  const button = event.target.closest(".remove-participant");
+  if (!button) return;
+  if (!confirm("Ushbu arizani o'chirasizmi? Bu amalni qaytarib bo'lmaydi.")) return;
+  try {
+    await api(`/api/participants/${encodeURIComponent(button.dataset.code)}`, { method: "DELETE" });
+    showToast("Ariza o'chirildi");
+    await loadParticipants();
+    await renderStats();
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+});
+document.getElementById("exportParticipants")?.addEventListener("click", () => {
+  const eventId = document.getElementById("reportEvent")?.value || "";
+  const query = document.getElementById("participantSearch")?.value || "";
+  const params = new URLSearchParams({ eventId, q: query });
+  window.location.href = `/api/participants/export?${params}`;
+});
+
+document.getElementById("editEventButton")?.addEventListener("click", async () => {
+  const eventId = document.getElementById("reportEvent")?.value;
+  if (!eventId) return;
+  const event = events.find((item) => item.id === eventId);
+  if (!event) return;
+  const title = prompt("Tadbir nomi", event.title);
+  if (title === null) return;
+  const date = prompt("Sana va vaqt", event.date);
+  if (date === null) return;
+  const location = prompt("Joy", event.location);
+  if (location === null) return;
+  const category = prompt("Kategoriya", event.category) ?? event.category;
+  const capacity = prompt("Joylar soni", String(event.capacity));
+  if (capacity === null) return;
+  try {
+    await api(`/api/events/${encodeURIComponent(eventId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ title, date, location, category, capacity })
+    });
+    await loadEvents();
+    await renderStats();
+    showToast("Tadbir yangilandi");
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+});
+
+document.getElementById("deleteEventButton")?.addEventListener("click", async () => {
+  const eventId = document.getElementById("reportEvent")?.value;
+  if (!eventId) return;
+  const event = events.find((item) => item.id === eventId);
+  if (!confirm(`"${event?.title || "Bu tadbir"}" va barcha chiptalari o'chirilsinmi?`)) return;
+  try {
+    await api(`/api/events/${encodeURIComponent(eventId)}`, { method: "DELETE" });
+    await loadEvents();
+    await renderStats();
+    showToast("Tadbir o'chirildi");
+  } catch (error) {
+    showToast(error.message, "error");
   }
 });
 
