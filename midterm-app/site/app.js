@@ -167,11 +167,9 @@ async function deleteEvent(id) {
   const confirmed = window.confirm('Удалить это событие? Действие нельзя отменить.');
   if (!confirmed) return;
   const result = await api(`/events/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  if (result !== null) return;
-  if (notice.hidden) {
-    showNotice('Событие удалено.', false);
-    await loadEvents();
-  }
+  if (!result) return;
+  showNotice('Событие удалено.', false);
+  await loadEvents();
 }
 
 accountForm.addEventListener('submit', async (event) => {
