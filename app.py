@@ -680,7 +680,7 @@ def delete_participant(code):
                     (next_ticket["id"],),
                 )
 
-    return "", 204
+    return jsonify({"ok": True})
 
 
 @app.route("/api/certificate/<code>")

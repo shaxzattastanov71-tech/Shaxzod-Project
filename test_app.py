@@ -85,7 +85,8 @@ class AppTestCase(unittest.TestCase):
 
         self.register(student_id="ORGANIZER-001", email="organizer@example.com")
         deleted = self.client.delete(f"/api/participants/{ticket_code}")
-        self.assertEqual(deleted.status_code, 204)
+        self.assertEqual(deleted.status_code, 200)
+        self.assertTrue(deleted.json["ok"])
 
         participants = self.client.get("/api/participants?eventId=ev-startup")
         self.assertEqual(participants.status_code, 200)
